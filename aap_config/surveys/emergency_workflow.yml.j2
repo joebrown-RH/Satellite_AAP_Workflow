@@ -20,13 +20,13 @@ spec:
     type: multiplechoice
     choices: {{ ['Library'] + (sat_lifecycle_environments | json_query('[].name')) }}
     default: {{ sat_lifecycle_environments | json_query('[].name') | first | to_json }}
-    required: true
+    required: false
 
   - question_name: Host Group
     type: text
     question_description: Which host group to update
     variable: host_group
-    required: true
+    required: false
     default: ""
 
   - question_name: Host Query
@@ -34,7 +34,7 @@ spec:
     type: text
     default: ""
     variable: host_query
-    required: true
+    required: false
 
   - question_name: Restart policy
     question_description: >-
