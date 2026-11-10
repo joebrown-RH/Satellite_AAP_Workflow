@@ -1,0 +1,28 @@
+---
+# Convenience file for running the playbooks OUTSIDE AAP, e.g.
+#
+# Copy to vars/install.local.yml (gitignored) before putting real values in.
+
+# ---------------- Satellite Configuration ----------------
+sat_url: https://satellite.rh.local
+sat_username: admin
+sat_password: CHANGEME
+sat_organization: Demo
+sat_validate_certs: false
+
+# sat_emergency_content_view: cv_Emergency
+
+# sat_emergency_repositories:
+#   - product: Red Hat Enterprise Linux for x86_64
+#     query: 'name ~ "*AppStream RPMs*" or name ~ "*BaseOS RPMs*"'
+
+# sat_composite_content_view_queries:
+#   - 'composite = true and name != "ccv_SAP"'
+
+
+# ---------------- AAP Configuration ----------------------
+aap_username: student
+aap_password: MjA2NTk0
+aap_server_url: https://ansible-1.h2gmg.sandbox5221.opentlc.com/
+aap_validate_certs: false
+aap_organization: Default

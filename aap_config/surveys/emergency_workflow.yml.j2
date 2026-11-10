@@ -29,6 +29,13 @@ spec:
     required: true
     default: ""
 
+  - question_name: Host Query
+    question_description: Define a custom limit instead of the built-in filtering that utilizes Host Group and Patch Group
+    type: text
+    default: ""
+    variable: host_query
+    required: true
+
   - question_name: Restart policy
     question_description: >-
       least = reboot only if the kernel or a core library changed,

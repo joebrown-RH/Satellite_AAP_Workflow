@@ -1,12 +1,8 @@
 # Satellite Content Lifecycle Automation for AAP
 
-Red Hat Satellite content view best practices, implemented as Ansible playbooks
-and packaged as an importable Ansible Automation Platform workflow bundle.
+This repository defines a Red Hat Satellite content lifecycle automation bundle for Ansible Automation Platform (AAP). The bundle is driven by config-as-code under [aap_config/](aap_config/), with the actual AAP objects created by [playbooks/configure_aap.yml](playbooks/configure_aap.yml).
 
-Run one playbook against your AAP instance and you get the credential type,
-credentials, execution environment, project, inventories, six job templates
-with surveys, three workflows, failure notifications and RBAC — all built from
-a single settings file.
+It is designed to create and manage the Satellite content-view promotion, patching, emergency publish, and errata-processing workflows in a repeatable way from a single source of truth.
 
 The Satellite configuration these playbooks assume is documented in
 [`docs/satellite/`](docs/satellite/README.md). Read that first if you are
@@ -14,51 +10,59 @@ setting up Satellite from scratch.
 
 ---
 
-## What gets created
+## What this repo contains
 
-### Workflows
+The project is organized around a few core areas:
 
-Three workflows, matching [`Workflows.txt`](Workflows.txt):
+- [aap_config/](aap_config/) — default settings and the AAP objects to be created
+- [playbooks/](playbooks/) — the job playbooks that actually perform the Satellite logic
+- [docs/satellite/](docs/satellite/) — Satellite setup and lifecycle design guidance
+- [execution-environment/](execution-environment/) — the custom execution environment used by the jobs
+- [inventories/](inventories/) — inventory definitions used by the bundle
+- [roles/](roles/) — helper roles used by the playbooks
+- [vars/](vars/) — example local variable files for workstation-driven execution
 
-```
-Satellite - Publishing
-  clean emergency CV ──▶ publish all CVs
-
-Satellite - Update Systems
-  promote ──▶ [approval] ──▶ errata report ──▶ patch ──┬─▶ errata report
-                                                        └─(always)
-
-Satellite - Emergency Publish
-  emergency publish ──▶ [approval] ──▶ errata report ──▶ patch ──┬─▶ errata report
-                                                                  └─(always)
-```
-
-Failures on any workflow send an email via the **Satellite - Workflow Failure**
-notification rather than a failure node — the controller delivers it even when
-the execution environment cannot start at all.
-
-The approval gate is on by default (`sat_require_patch_approval`). Turn it off
-and the node is removed from the graph entirely.
-
-### Job templates
-
-| Template | Playbook | Inventory |
-| -------- | -------- | --------- |
-| Publish Content Views | `playbooks/publish_content_views.yml` | Control |
-| Promote Content Views | `playbooks/promote_content_views.yml` | Control |
-| Emergency Publish | `playbooks/emergency_publish.yml` | Control |
-| Clean Emergency Content View | `playbooks/clean_emergency.yml` | Control |
-| Report Installable Errata | `playbooks/report_errata.yml` | Clients |
-| Update Systems | `playbooks/update_systems.yml` | Clients |
+The main entry point is [playbooks/configure_aap.yml](playbooks/configure_aap.yml). It reads the default settings, creates the project, credentials, execution environment, job templates, and workflows, and then applies them to the target AAP instance.
 
 ---
 
-## Importing into your environment
+## Current workflow set
+
+The current repo defines five workflow job templates. The names follow the default `Satellite - ` prefix declared in [aap_config/defaults.yml](aap_config/defaults.yml):
+
+1. `Satellite - Publish Content Views Workflow`
+2. `Satellite - Patch Cycle Step Workflow`
+3. `Satellite - Update Systems Workflow`
+4. `Satellite - Emergency Publish Workflow`
+5. `Satellite - Process Errata Workflow`
+
+The workflow logic is defined in [aap_config/workflow_job_templates.yml](aap_config/workflow_job_templates.yml), and the workflow summary is documented in [Workflows.md](Workflows.md).
+
+### Job templates included
+
+The bundle creates eight job templates, one per playbook:
+
+| Template | Playbook | Inventory |
+| --- | --- | --- |
+| `Satellite - Ensure Sync Plan Complete` | [playbooks/check_syncplan_complete.yml](playbooks/check_syncplan_complete.yml) | Control |
+| `Satellite - Clean Emergency Content View` | [playbooks/clean_emergency.yml](playbooks/clean_emergency.yml) | Control |
+| `Satellite - Emergency Publish` | [playbooks/emergency_publish.yml](playbooks/emergency_publish.yml) | Control |
+| `Satellite - Filter Available Errata` | [playbooks/filter_errata.yml](playbooks/filter_errata.yml) | Clients |
+| `Satellite - Promote Content Views` | [playbooks/promote_content_views.yml](playbooks/promote_content_views.yml) | Control |
+| `Satellite - Publish Content Views` | [playbooks/publish_content_views.yml](playbooks/publish_content_views.yml) | Control |
+| `Satellite - Report Installable Errata` | [playbooks/report_errata.yml](playbooks/report_errata.yml) | Clients |
+| `Satellite - Update Systems` | [playbooks/update_systems.yml](playbooks/update_systems.yml) | Clients |
+
+Workflow failures use the configured notification template `Satellite - Workflow Failure`, rather than a workflow failure node. That behavior is defined in [aap_config/notification_templates.yml](aap_config/notification_templates.yml).
+
+---
+
+## Recommended setup flow
 
 ### 1. Prerequisites
 
-- AAP 2.4 or later, with an admin account
-- A Satellite 6 account with content view and errata permissions
+- Ansible Automation Platform 2.4 or later with permissions to create objects in the target organization
+- A Satellite 6.18 instance with content-view and lifecycle permissions
 - A container registry you can push an execution environment to
 
 ### 2. Build and push the execution environment
@@ -73,66 +77,58 @@ podman push quay.io/yourorg/satellite-workflow-ee:1.0.0
 This bakes in `redhat.satellite`, `community.general` and the `jmespath`
 library the `json_query` filters depend on.
 
-### 3. Edit one file
+This is the image referenced by `sat_ee_image` in [aap_config/defaults.yml](aap_config/defaults.yml).
 
-Everything customer-specific lives in [`aap_config/defaults.yml`](aap_config/defaults.yml):
-your Satellite URL and organization, lifecycle environment names, the content
-view model, the git URL of your fork, the EE image, and alert recipients.
+### 3. Edit the default configuration
 
-### 4. Apply it
+The central place for environment-specific values is [aap_config/defaults.yml](aap_config/defaults.yml). This includes:
+
+- AAP and Satellite connection settings
+- Satellite organization and lifecycle path
+- content-view names and repository filters
+- patch groups and host-group definitions
+- project and execution environment references
+- alert recipients and approval behavior
+
+### 4. Create a local variables file for workstation runs
+
+The repo ships with [vars/install.example.yml](vars/install.example.yml). Copy it to `vars/install.local.yml` and fill in your real values:
+
+```bash
+cp vars/install.example.yml vars/install.local.yml
+```
+
+Then run the bundle with:
 
 ```bash
 ansible-galaxy collection install -r collections/requirements.yml
-
-export CONTROLLER_HOST=https://aap.example.com
-export CONTROLLER_USERNAME=admin
-export CONTROLLER_PASSWORD='...'
-export SATELLITE_USERNAME=admin
-export SATELLITE_PASSWORD='...'
-
-ansible-playbook playbooks/configure_aap.yml
+ansible-playbook playbooks/configure_aap.yml -e @aap_config/defaults.yml -e @vars/install.local.yml
 ```
 
-Idempotent — re-run it after any change to `defaults.yml`. Add `--check` to
-preview.
+Add `--check` to preview the changes without applying them.
 
-### 5. Finish the two credentials AAP cannot fill in
+### 5. Complete any manual credentials
 
-- **Satellite - Client SSH** — the key used to reach your RHEL hosts
-- **Satellite - Inventory Source** — the Red Hat Satellite 6 credential used by
-  dynamic inventory
+The bundle creates the credentials it can infer, but some values are intentionally left for manual completion in AAP:
 
-Both are created with `state: exists`, so re-running the bundle never
-overwrites what you put there.
+- `Satellite - Client SSH` — SSH key or user credentials for client patching
+- `Satellite - Inventory Source` — Satellite inventory credential if your inventory source requires a dedicated credential
+- `Satellite - API` — if the password is not supplied at runtime
 
-### 6. Sync and launch
-
-Sync the **Satellite - Clients** inventory source, then launch
-**Satellite - Publishing**.
+The configuration is intentionally idempotent: re-running the playbook applies changes without overwriting manual credential values that are already set.
 
 ---
 
-## How variables are sourced
+## Variable source model
 
-The original `extra_vars.yaml` files annotated each variable with its intended
-source. Those annotations map onto three AAP mechanisms:
+The bundle follows the same pattern used throughout the repo:
 
-| Annotation | Mechanism | Example |
-| ---------- | --------- | ------- |
-| `# Ansible Vault` | Custom credential type | `satellite_password` |
-| `# Static Variable` | Job template `extra_vars` from `defaults.yml` | `satellite_organization` |
-| `# Input` | Survey question | `lifecycle_environment` |
+- values from [aap_config/defaults.yml](aap_config/defaults.yml) are static defaults
+- values from [vars/install.example.yml](vars/install.example.yml) are used for workstation execution
+- runtime credentials are supplied as AAP credentials or environment variables such as `CONTROLLER_HOST`, `CONTROLLER_USERNAME`, `CONTROLLER_PASSWORD`
+- survey-driven values are used for workflow job template inputs where enabled
 
-Using a credential type rather than a vaulted file is what makes this bundle
-safe to share: no vault password to distribute, and no secret ever enters git.
-The injected variable names match what the playbooks already read, so the
-playbooks work unchanged whether run from AAP or from a workstation.
-
-For workstation runs, copy [`vars/satellite_example.yml`](vars/satellite_example.yml)
-to `vars/satellite.local.yml` (gitignored) and pass it with `-e @`.
-
----
-
+This keeps the project portable while preserving the AAP credential model for secrets.
 ## Why two inventories
 
 **Satellite - Control** holds a single `localhost` entry. The content view
@@ -143,70 +139,42 @@ inventory would publish every content view once per client.
 
 **Satellite - Clients** is sourced from Satellite itself, so host groups and
 host collections stay authoritative. This is what makes the HA patch-group
-pattern in [`docs/satellite/patching.md`](docs/satellite/patching.md) work as a
-`limit` at launch:
-
-```text
-foreman_hostgroup_general_department1_app1_dev:&foreman_host_collection_patch_group_1
-```
-
-`report_errata.yml` runs against the client inventory because errata are
-per-host, but every task is an API call — it sets `connection: local` and never
-opens an SSH session.
+pattern in [`docs/satellite/patching.md`](docs/satellite/patching.md) work.
 
 ---
 
 ## Repository layout
 
-```
-aap_config/          Config-as-code. defaults.yml is the only file to edit.
-  surveys/           Survey definitions, templated from defaults.yml
-collections/         requirements.yml — AAP reads ONLY this path
-docs/satellite/      Satellite configuration guidance
-execution-environment/
-inventories/
-playbooks/           One playbook per job template, plus configure_aap.yml
-roles/
-vars/                Example variables for workstation runs
+```text
+.
+├── README.md
+├── Workflows.md
+├── aap_config/
+│   ├── defaults.yml
+│   ├── job_templates.yml
+│   ├── workflow_job_templates.yml
+│   ├── surveys/
+│   └── ...
+├── collections/
+│   └── requirements.yml
+├── docs/
+│   └── satellite/
+├── execution-environment/
+├── inventories/
+├── playbooks/
+├── roles/
+├── vars/
+│   ├── install.example.yml
+│   └── ...
+└── ansible.cfg
 ```
 
 ---
 
-## Known gaps
+## Notes
 
-Tracked for the playbook-hardening stage; the restructure deliberately left
-playbook logic alone apart from inventory scoping.
+- The docs under [docs/satellite/](docs/satellite/) are the authoritative reference for the Satellite content-view and lifecycle assumptions the automation relies on.
+- The `sat_require_patch_approval` setting in [aap_config/defaults.yml](aap_config/defaults.yml) controls whether the approval gate is inserted before the patching stages.
+- The repo includes a process-errata workflow to detect available errata and trigger the emergency publish flow when relevant, in addition to the standard lifecycle patching workflows.
 
-- **`update_systems.yml` sets `gather_facts: false`** but the `reboot: least`
-  path reads `ansible_facts['distribution_major_version']`. That path fails
-  with an undefined variable until facts are gathered.
-- **`distribution_major_version` is compared to integers** in
-  `roles/satellite_restart_least`, which raises a `TypeError` on Python 3.
-- **`publish_content_views.yml` never checks whether its async publishes
-  succeeded** — the two `# Check if async tasks passed` comments mark work that
-  was never written. `async_status` with `until: finished` reports success even
-  when the publish itself failed, so a broken content view can be promoted by
-  the next workflow node. This is the highest-priority fix: it defeats the
-  success/failure branching the workflows rely on.
-- **Errata reports end in a bare `debug`.** Nothing is persisted, so the
-  "store in whatever location is appropriate" step in `Workflows.txt` is not
-  yet implemented. `set_stats` is the intended mechanism, which would also let
-  the closing report diff against the opening one.
-- **`promote_content_views.yml` derives the source environment from
-  `.prior.name`**, which is null when promoting out of Library.
-- Modules are not consistently FQCN, so the repo will not pass a strict
-  `ansible-lint` profile.
-
-### Collection versions
-
-`collections/requirements.yml` uses `>=` floors so the bundle imports cleanly
-into most environments. Pin exact versions before promoting to production.
-
-### infra.aap_configuration naming
-
-The CaC files use the long-established `controller_*` variable names
-(`controller_templates`, `controller_workflows`, …). Some AAP 2.5-era releases
-of `infra.aap_configuration` prefer `aap_*` aliases for gateway-managed objects.
-If the dispatch role reports nothing to do, check which naming your installed
-version expects. `playbooks/configure_aap.yml` already sets both the
-`aap_*` and `controller_*` connection variables for this reason.
+For a deeper look at the workflow graph and lifecycle behavior, see [Workflows.md](Workflows.md).

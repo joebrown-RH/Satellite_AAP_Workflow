@@ -22,7 +22,7 @@ sat_aap_organization: "Default"
 # The URL and cert policy are non-secret, so they live here. Username and
 # password come from the credential (see credentials.yml).
 sat_url: "https://satellite.rh.local"
-sat_validate_certs: false
+sat_validate_certs: true
 
 # Satellite organization that owns the content views.
 sat_organization: "Default Organization"
@@ -46,6 +46,39 @@ sat_patch_groups:
   - "1"
   - "2"
   - "3"
+
+sat_os_versions:
+  - 9
+  - 10
+
+sat_repositories:
+  - BaseOS
+  - AppStream
+
+sat_host_groups:
+  - name: Satellite
+  - name: Satellite/Capsules
+  - name: General
+  - name: General/Department1
+  - name: General/Department1/Department1-Dev
+    lifecycle: Dev
+  - name: General/Department1/Department1-Test
+    lifecycle: Test
+  - name: General/Department1/Department1-QA
+    lifecycle: QA
+  - name: General/Department1/Department1-Prod
+    lifecycle: Prod
+
+sat_node_assignment:
+  - name: node1.example.com
+    group: General/Department1/Department1-Prod
+    collection: Patch Group 1
+  - name: node2.example.com
+    group: General/Department1/Department1-Prod
+    collection: Patch Group 2
+  - name: node3.example.com
+    group: General/Department1/Department1-Prod
+    collection: Patch Group 3
 
 # Search queries identifying the composite content views that carry the
 # emergency content view. Excludes SAP per the worked example in the docs.

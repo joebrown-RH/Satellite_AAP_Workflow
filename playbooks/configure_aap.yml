@@ -5,15 +5,23 @@
 #
 # Run it from a workstation or from AAP itself. It is idempotent - re-run it
 # after editing aap_config/defaults.yml and the changes are applied in place.
+# Required Variables:
+#   aap_server_url = URL of the AAP Server
+#   aap_username   = Username for accessing the AAP Server
+#   aap_password   = Password for accessing the AAP Server
+#   sat_url        = URL of the Satellite Server
+#   sat_username   = Username for accessing the Satellite Server
+#   sat_password   = Password for accessing the Satellite Server
+#   
+# Optional Variables:
+#   aap_validate_certs = Whether to validate the HTTPS certificate on AAP
+#   sat_validate_certs = Whether to validate the HTTPS certificate on Satellite
 #
-#   export CONTROLLER_HOST=https://aap.example.com
-#   export CONTROLLER_USERNAME=admin
-#   export CONTROLLER_PASSWORD='...'
-#   export SATELLITE_USERNAME=admin
-#   export SATELLITE_PASSWORD='...'
 #    Depending on the collection and AAP versions, you may also need:
 #   export CONTROLLER_OPTIONAL_API_URLPATTERN_PREFIX=/api
-#   ansible-playbook playbooks/configure_aap.yml
+#
+# Command:
+#   ansible-playbook playbooks/configure_aap.yml -e @aap_config/defaults.yml -e @vars/install.local.yml
 #
 # Add --check to preview without writing anything.
 - name: Configure AAP for the Satellite content lifecycle workflows
@@ -28,10 +36,10 @@
 
     # AAP connection. infra.aap_configuration renamed these between major
     # versions; setting both keeps the bundle working on 1.x and 2.x.
-    aap_hostname: "{{ lookup('env', 'CONTROLLER_HOST') }}"
-    aap_username: "{{ lookup('env', 'CONTROLLER_USERNAME') | default('admin', true) }}"
-    aap_password: "{{ lookup('env', 'CONTROLLER_PASSWORD') }}"
-    aap_validate_certs: "{{ lookup('env', 'CONTROLLER_VERIFY_SSL') | default('true', true) | bool }}"
+    aap_hostname:       "{{ aap_server_url     | default(lookup('env', 'CONTROLLER_HOST')) }}"
+    aap_username:       "{{ aap_username       | default(lookup('env', 'CONTROLLER_USERNAME')) | default('admin', true) }}"
+    aap_password:       "{{ aap_password       | default(lookup('env', 'CONTROLLER_PASSWORD')) }}"
+    aap_validate_certs: "{{ aap_validate_certs | default(lookup('env', 'CONTROLLER_VERIFY_SSL')) | default('true', true) | bool }}"
     controller_hostname: "{{ aap_hostname }}"
     controller_username: "{{ aap_username }}"
     controller_password: "{{ aap_password }}"
@@ -49,7 +57,7 @@
     - ../aap_config/notification_templates.yml
     - ../aap_config/job_templates.yml
     - ../aap_config/workflow_job_templates.yml
-    - ../aap_config/rbac.yml
+    # - ../aap_config/rbac.yml
     - ../aap_config/schedules.yml
 
   pre_tasks:
