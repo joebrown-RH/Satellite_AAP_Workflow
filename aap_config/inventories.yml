@@ -25,5 +25,6 @@ controller_hosts:
     description: "Runs inside the execution environment; no SSH required"
     variables:
       ansible_connection: local
-      ansible_python_interpreter: "{% raw %}{{ ansible_playbook_python }}{% endraw %}"
+      # !unsafe, not {% raw %} - see the note in credential_types.yml.
+      ansible_python_interpreter: !unsafe '{{ ansible_playbook_python }}'
     state: present
