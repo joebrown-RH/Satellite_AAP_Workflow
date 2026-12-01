@@ -1,4 +1,10 @@
 ---
+# On AAP 2.5+ organizations live in the platform gateway, and
+# infra.aap_configuration reads aap_organizations - controller_organizations
+# is silently ignored. Both names point at the same list so the definition
+# also works with infra.controller_configuration on AAP 2.4.
+aap_organizations: "{{ controller_organizations }}"
+
 controller_organizations:
   - name: "{{ sat_aap_organization }}"
     description: "Satellite content lifecycle and patching automation"

@@ -1,5 +1,8 @@
 ---
-# Build with:  ansible-builder build -f execution-environment.yml -t satellite-workflow-ee:1.0.0
+# Build with (token from console.redhat.com > Automation Hub > Connect to Hub):
+#   export ANSIBLE_GALAXY_SERVER_AUTOMATION_HUB_TOKEN=<token>
+#   ansible-builder build -f execution-environment.yml -t satellite-workflow-ee:<tag> \
+#     --build-arg ANSIBLE_GALAXY_SERVER_AUTOMATION_HUB_TOKEN
 #
 # Pre-baking the collections avoids a Galaxy round-trip on every job launch and
 # pins the dependency set so a customer's upstream release cannot change job
@@ -16,6 +19,24 @@ dependencies:
   galaxy: ../collections/requirements.yml
   python: requirements.txt
   system: bindep.txt
+  # ansible.eda arrives as a dependency of infra.aap_configuration. Its Python
+  # requirements are for rulebook event sources (kafka, systemd journal, ...),
+  # which this EE never runs, and systemd-python fails to compile without
+  # systemd-devel. The eda_* config roles only need its API modules.
+  exclude:
+    all_from_collections:
+      - ansible.eda
+
+additional_build_files:
+  - src: ansible.cfg
+    dest: configs
+
+# Galaxy stage only - it is discarded, so neither the config nor the token
+# reaches the final image.
+additional_build_steps:
+  prepend_galaxy:
+    - ADD _build/configs/ansible.cfg /etc/ansible/ansible.cfg
+    - ARG ANSIBLE_GALAXY_SERVER_AUTOMATION_HUB_TOKEN
 
 options:
   package_manager_path: /usr/bin/microdnf

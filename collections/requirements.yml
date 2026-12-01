@@ -22,6 +22,9 @@ collections:
   - name: infra.aap_configuration
     version: ">=2.0.0"
 
-  # AAP API modules that infra.aap_configuration drives.
+  # AAP API modules that infra.aap_configuration drives. Older releases log in
+  # through the controller OAuth token endpoint, which AAP 2.7 no longer serves
+  # ("Failed to get token: HTTP Error 404"). 4.8.4 uses basic auth and is the
+  # oldest release verified against 2.7.
   - name: ansible.controller
-    version: ">=4.5.0"
+    version: ">=4.8.4"
